@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>NoPop TextGrab</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:system-ui,Roboto,sans-serif;background:#141a2e;color:#eef1ff;padding:calc(14px + env(safe-area-inset-top)) 16px 28px}
+.brand{font-size:12px;letter-spacing:2px;color:#9db4ff;font-weight:700}.brand b{color:#ffd166}
+h1{margin:2px 0 4px;font-size:30px}.sub{color:#aab6dd;font-size:14px;margin-bottom:12px;line-height:1.45}
+.card{background:#1d2745;border:1px solid #334273;border-radius:18px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:2px 0 10px}.note{font-size:13px;color:#aab6dd;line-height:1.55}
+.warn{background:#3a2f14;border:1px solid #8a6d1f;color:#ffe1a1;border-radius:12px;padding:12px;font-size:14px;line-height:1.55}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btns3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btn{border:0;border-radius:12px;padding:14px 8px;font-size:15px;font-weight:700;min-height:52px;background:#334273;color:#eef1ff}
+.btn.primary{background:#ffd166;color:#1a1405}.btn:disabled{opacity:.45}
+textarea,input,select{width:100%;background:#141a2e;color:#fff;border:1px solid #334273;border-radius:12px;padding:12px;font-size:16px;margin-top:6px}
+textarea{min-height:150px;line-height:1.5}label{font-size:12px;letter-spacing:1px;color:#93a5d8;text-transform:uppercase}
+#previewWrap{overflow:auto;max-height:52vh;background:#0d1122;border-radius:12px;text-align:center}
+#preview{max-width:100%;display:none;margin:0 auto}
+input[type=range]{padding:0;accent-color:#ffd166}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid #334273;background:#141a2e;color:#dbe4ff;border-radius:999px;padding:9px 13px;font-size:14px;min-height:44px}
+.saved{border-top:1px solid #334273;padding:10px 0}.saved b{display:block}.saved span{color:#aab6dd;font-size:13px}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;background:rgba(10,14,28,.72);color:#cdd9ff;font-size:11px;padding:5px 9px;border-radius:999px;pointer-events:none;z-index:5}
+.toast{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#ffd166;color:#1a1405;padding:10px 14px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:82vw;z-index:6}
+.toast.show{opacity:1}.foot{text-align:center;color:#7787b8;font-size:12px;margin-top:18px;line-height:1.6}
+</style></head><body>
+<div id="hud">0 words</div>
+<div class="brand">NOPOP · <b>AD-FREE GAMES AND APPS</b></div>
+<h1>TextGrab</h1><div class="sub">Get text out of a photo — honestly, privately, and offline. No ads, no popups.</div>
+
+<div class="card"><h2>About OCR in this app — please read</h2>
+<div class="warn"><b>Android WebView has no built-in OCR engine.</b> TextGrab cannot magically read every photo.
+If your device's WebView happens to expose an experimental text detector, the button below will try it on-device.
+On most phones it will not be available — then TextGrab is a clean transcribe-and-organise tool: view the photo
+large and enhanced, type or dictate the text, clean it up, and copy, share or save it. Nothing is uploaded, ever.</div>
+<p class="note" id="detectorStatus">Checking for an on-device detector…</p></div>
+
+<div class="card"><h2>1 · Pick a photo</h2>
+<input type="file" id="file" accept="image/*">
+<div id="previewWrap"><img id="preview" alt="Your picked photo"></div>
+<canvas id="work" style="display:none"></canvas>
+<label for="zoom">Preview zoom</label><input type="range" id="zoom" min="100" max="300" value="100">
+<div class="btns3">
+<button class="btn" id="rotate">Rotate 90°</button>
+<button class="btn" id="enhance">Enhance view</button>
+<button class="btn" id="tryDetect">Try experimental detector</button></div>
+<p class="note" id="detectResult">Enhance makes a high-contrast greyscale copy to help your eyes (and any detector) — the original photo is untouched.</p></div>
+
+<div class="card"><h2>2 · Text</h2>
+<label for="title">Title (optional)</label><input id="title" type="text" placeholder="e.g. Receipt, sign, page 12" maxlength="80">
+<label for="text">Transcribed / detected text</label>
+<textarea id="text" placeholder="Type or dictate here while looking at the photo above…"></textarea>
+<p class="note" id="stats">0 words · 0 characters · 0 lines</p>
+<div class="chips">
+<button class="chip" data-clean="tidy">Tidy spaces &amp; lines</button>
+<button class="chip" data-clean="join">Join lines</button>
+<button class="chip" data-clean="upper">UPPERCASE</button>
+<button class="chip" data-clean="lower">lowercase</button>
+<button class="chip" data-clean="emails">Extract emails</button>
+<button class="chip" data-clean="links">Extract links</button>
+<button class="chip" data-clean="numbers">Extract numbers</button>
+</div>
+<p class="note" id="extractOut"></p></div>
+
+<div class="card"><h2>3 · Use it</h2>
+<div class="btns">
+<button class="btn primary" id="copy">Copy text</button>
+<button class="btn" id="share">Share</button>
+<button class="btn" id="saveNote">Save note on device</button>
+<button class="btn" id="download">Save .txt file</button></div>
+<h2 style="margin-top:18px">Saved notes (this device only)</h2>
+<div id="savedList"><p class="note">No saved notes yet.</p></div></div>
+<div class="foot">Private by design: photos and notes never leave your device.<br>NoPop by Maximozzilla</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+//PURE-START
+function tidyText(t){return String(t||"").replace(/\r\n?/g,"\n").split("\n").map(function(l){return l.replace(/[ \t]+/g," ").trim();}).filter(function(l,i,a){return l!==""||(i>0&&a[i-1]!=="");}).join("\n").trim();}
+function joinLines(t){return tidyText(t).replace(/\n+/g," ").replace(/ +/g," ").trim();}
+function textStats(t){t=String(t||"");var words=t.trim()?t.trim().split(/\s+/).length:0;
+ return {words:words,chars:t.length,lines:t?t.split("\n").length:0};}
+function extractKind(t,kind){t=String(t||"");var re;
+ if(kind==="emails")re=/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+ else if(kind==="links")re=/(https?:\/\/[^\s]+|www\.[^\s]+)/g;
+ else re=/[+-]?\d[\d,]*\.?\d*/g;
+ var m=t.match(re)||[],seen={},out=[];
+ m.forEach(function(x){x=x.replace(/[.,;:)]+$/,"");if(x&&!seen[x]){seen[x]=1;out.push(x);}});
+ return out;}
+function detectorLabel(hasText,hasBarcode){
+ if(hasText)return "Experimental on-device text detector found on this device. Results may be incomplete — always check them.";
+ if(hasBarcode)return "No text detector here, but a barcode detector exists: it can read barcodes/QR codes in a photo, not ordinary printed text.";
+ return "No on-device text detector on this device (the usual case in Android WebView). Manual transcription below is the reliable path.";}
+//PURE-END
+var $=function(id){return document.getElementById(id)};
+var img=new Image(),imgLoaded=false,rotation=0,enhanced=false,notes=[];
+try{notes=JSON.parse(localStorage.getItem("tg_notes")||"[]")}catch(e){}
+try{var d=JSON.parse(localStorage.getItem("tg_draft")||"null");if(d){$("title").value=d.title||"";$("text").value=d.text||"";}}catch(e){}
+function toast(m){var t=$("toast");t.textContent=m;t.className="toast show";setTimeout(function(){t.className="toast"},2200);}
+function persist(){try{localStorage.setItem("tg_notes",JSON.stringify(notes));
+ localStorage.setItem("tg_draft",JSON.stringify({title:$("title").value,text:$("text").value}));}catch(e){}}
+function refreshStats(){var s=textStats($("text").value);
+ $("stats").textContent=s.words+" words · "+s.chars+" characters · "+s.lines+" lines";
+ $("hud").textContent=s.words+" words";persist();}
+$("text").addEventListener("input",refreshStats);$("title").addEventListener("input",persist);
+var hasText=("TextDetector" in window),hasBarcode=("BarcodeDetector" in window);
+$("detectorStatus").textContent=detectorLabel(hasText,hasBarcode);
+$("tryDetect").textContent=hasText?"Try experimental text detector":(hasBarcode?"Try barcode detector":"Detector unavailable");
+function drawWork(){
+ if(!imgLoaded)return null;
+ var c=$("work"),swap=(rotation%180!==0);
+ c.width=swap?img.naturalHeight:img.naturalWidth;c.height=swap?img.naturalWidth:img.naturalHeight;
+ var x=c.getContext("2d");x.save();x.translate(c.width/2,c.height/2);x.rotate(rotation*Math.PI/180);
+ if(enhanced)x.filter="grayscale(1) contrast(1.6) brightness(1.05)";
+ x.drawImage(img,-img.naturalWidth/2,-img.naturalHeight/2);x.restore();
+ return c;}
+function showPreview(){
+ var c=drawWork();if(!c)return;
+ var p=$("preview");p.src=c.toDataURL("image/jpeg",0.92);p.style.display="block";
+ p.style.width=$("zoom").value+"%";p.style.maxWidth="none";}
+$("file").addEventListener("change",function(){
+ var f=this.files&&this.files[0];if(!f)return;
+ var url=URL.createObjectURL(f);img.onload=function(){imgLoaded=true;rotation=0;enhanced=false;showPreview();
+  toast("Photo loaded — it stays on this device");};
+ img.onerror=function(){toast("Could not read that image");};img.src=url;});
+$("zoom").addEventListener("input",function(){if(imgLoaded)$("preview").style.width=this.value+"%";});
+$("rotate").onclick=function(){if(!imgLoaded)return toast("Pick a photo first");rotation=(rotation+90)%360;showPreview();};
+$("enhance").onclick=function(){if(!imgLoaded)return toast("Pick a photo first");enhanced=!enhanced;showPreview();
+ toast(enhanced?"Enhanced view on":"Original view");};
+$("tryDetect").onclick=function(){
+ if(!imgLoaded)return toast("Pick a photo first");
+ var c=drawWork();
+ function fail(m){$("detectResult").textContent=m;}
+ if(hasText){$("detectResult").textContent="Running experimental detector on-device…";
+  try{new window.TextDetector().detect(c).then(function(blocks){
+   var txt=(blocks||[]).map(function(b){return b.rawValue||"";}).filter(Boolean).join("\n");
+   if(txt){$("text").value=txt;refreshStats();fail("Detector found text — please check every line before using it.");}
+   else fail("Detector ran but found no text. Try Enhance view, a straighter photo, or transcribe manually.");
+  }).catch(function(){fail("Detector failed on this photo. Manual transcription below still works.");});}
+  catch(e){fail("Detector could not start. Manual transcription below still works.");}
+ }else if(hasBarcode){$("detectResult").textContent="Running barcode detector (barcodes/QR only, not printed text)…";
+  try{new window.BarcodeDetector().detect(c).then(function(codes){
+   var txt=(codes||[]).map(function(b){return b.rawValue||"";}).filter(Boolean).join("\n");
+   if(txt){$("text").value=txt;refreshStats();fail("Barcode/QR content found — this is not OCR of printed text.");}
+   else fail("No barcode or QR code found, and printed-text OCR is not available in this WebView. Transcribe manually below.");
+  }).catch(function(){fail("Barcode detector failed. Transcribe manually below.");});}
+  catch(e){fail("Barcode detector could not start. Transcribe manually below.");}
+ }else fail("No detector on this device, so nothing was read automatically. Use the enlarged/enhanced photo and transcribe below — that is the honest, working path here.");};
+document.querySelectorAll("[data-clean]").forEach(function(b){b.onclick=function(){
+ var k=b.getAttribute("data-clean"),t=$("text").value;
+ if(k==="tidy")$("text").value=tidyText(t);
+ else if(k==="join")$("text").value=joinLines(t);
+ else if(k==="upper")$("text").value=t.toUpperCase();
+ else if(k==="lower")$("text").value=t.toLowerCase();
+ else{var out=extractKind(t,k);
+  $("extractOut").textContent=out.length?("Found "+out.length+": "+out.join("  ·  ")):"None found in the text yet.";
+  return;}
+ refreshStats();toast("Done");};});
+function fullText(){return ($("title").value.trim()?$("title").value.trim()+"\n\n":"")+$("text").value.trim();}
+$("copy").onclick=function(){var t=fullText();if(!t)return toast("Nothing to copy yet");
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast("Copied");},function(){fallbackCopy(t);});
+ else fallbackCopy(t);};
+function fallbackCopy(t){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);
+ ta.select();try{document.execCommand("copy");toast("Copied");}catch(e){toast("Copy not available — long-press the text");}ta.remove();}
+$("share").onclick=function(){var t=fullText();if(!t)return toast("Nothing to share yet");
+ if(window.AndroidBridge&&AndroidBridge.shareText)AndroidBridge.shareText(t);
+ else if(navigator.share)navigator.share({text:t}).catch(function(){});
+ else $("copy").click();};
+$("download").onclick=function(){var t=fullText();if(!t)return toast("Nothing to save yet");
+ var name=(($("title").value.trim()||"textgrab").replace(/[^\w\- ]+/g,"").trim().replace(/ +/g,"-")||"textgrab")+".txt";
+ if(window.AndroidBridge&&AndroidBridge.saveText)AndroidBridge.saveText(name,t);
+ else{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));a.download=name;a.click();}};
+function renderNotes(){var el=$("savedList");el.innerHTML="";
+ if(!notes.length){el.innerHTML='<p class="note">No saved notes yet.</p>';return;}
+ notes.forEach(function(n,i){var d=document.createElement("div");d.className="saved";
+  var b=document.createElement("b");b.textContent=n.title||"Untitled";
+  var s=document.createElement("span");s.textContent=new Date(n.at).toLocaleString()+" · "+textStats(n.text).words+" words";
+  var row=document.createElement("div");row.className="btns";row.style.marginTop="8px";
+  var load=document.createElement("button");load.className="btn";load.textContent="Open";
+  load.onclick=function(){$("title").value=n.title||"";$("text").value=n.text;refreshStats();window.scrollTo(0,0);};
+  var del=document.createElement("button");del.className="btn";del.textContent="Delete";
+  del.onclick=function(){notes.splice(i,1);persist();renderNotes();toast("Note deleted");};
+  row.appendChild(load);row.appendChild(del);d.appendChild(b);d.appendChild(s);d.appendChild(row);el.appendChild(d);});}
+$("saveNote").onclick=function(){if(!$("text").value.trim())return toast("Write some text first");
+ notes.unshift({title:$("title").value.trim(),text:$("text").value,at:Date.now()});persist();renderNotes();toast("Saved on this device");};
+renderNotes();refreshStats();
+</script></body></html>
